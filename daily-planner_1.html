@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Daily Venture Planner</title>
+<style>
+  :root{
+    --bg:#f4f1ea;
+    --surface:#ffffff;
+    --ink:#23211c;
+    --muted:#76726a;
+    --hint:#a39e93;
+    --line:#e3ddd0;
+    --line2:#d2cabb;
+    --gold:#b8893b;
+    --gold-soft:#f6edda;
+    --accent-jw:#b8893b;
+    --accent-cr:#1d9e75;
+    --accent-ws:#378add;
+    --accent-bk:#7f77dd;
+    --accent-s2w:#d85a30;
+    --ok:#1d9e75;
+    --danger:#c0392b;
+    --radius:14px;
+    --radius-sm:9px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;
+    line-height:1.5;
+    padding:0 0 40px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:0 16px;}
+
+  header.top{
+    position:sticky;top:0;z-index:50;
+    background:linear-gradient(180deg,var(--bg) 70%,rgba(244,241,234,0));
+    padding:18px 0 8px;
+  }
+  .titlebar{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .titlebar h1{
+    font-size:24px;font-weight:600;margin:0;letter-spacing:.2px;
+  }
+  .date{font-size:13px;color:var(--muted);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}
+
+  .summary{
+    display:flex;gap:8px;margin:12px 0 4px;flex-wrap:wrap;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  .chip{
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:999px;padding:6px 13px;font-size:13px;color:var(--muted);
+    display:flex;align-items:center;gap:6px;
+  }
+  .chip b{color:var(--ink);font-weight:600;}
+
+  .toolbar{
+    display:flex;gap:8px;margin:10px 0 16px;flex-wrap:wrap;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  button{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    cursor:pointer;border:1px solid var(--line2);background:var(--surface);
+    color:var(--ink);border-radius:var(--radius-sm);padding:9px 14px;
+    font-size:14px;transition:transform .08s ease,background .15s ease;
+  }
+  button:active{transform:scale(.97);}
+  button.primary{background:var(--ink);color:#fff;border-color:var(--ink);}
+  button.ghost{background:transparent;}
+  button.small{padding:6px 10px;font-size:13px;}
+
+  .list{display:flex;flex-direction:column;gap:11px;}
+
+  .block{
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:var(--radius);padding:14px 14px 13px;
+    position:relative;overflow:hidden;
+    transition:box-shadow .15s ease,opacity .15s ease,transform .12s ease;
+  }
+  .block::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--accent);
+  }
+  .block.dragging{opacity:.45;box-shadow:0 10px 26px rgba(0,0,0,.16);}
+  .block.over{box-shadow:0 0 0 2px var(--accent) inset;}
+  .block.active{box-shadow:0 0 0 2px var(--accent);}
+  .block.pinned .pin{display:inline-flex;}
+
+  .row1{display:flex;align-items:flex-start;gap:10px;}
+  .grip{
+    cursor:grab;color:var(--hint);font-size:20px;line-height:1;
+    padding:2px 2px 0;user-select:none;touch-action:none;
+    font-family:-apple-system,sans-serif;
+  }
+  .grip:active{cursor:grabbing;}
+  .headtext{flex:1;min-width:0;}
+  .name{font-size:18px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .pin{
+    display:none;font-size:10.5px;font-weight:600;letter-spacing:.4px;
+    text-transform:uppercase;color:var(--gold);background:var(--gold-soft);
+    border-radius:5px;padding:2px 7px;font-family:-apple-system,sans-serif;
+  }
+  .sub{font-size:12.5px;color:var(--muted);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;margin-top:1px;}
+
+  .tasks{margin-top:12px;padding-top:11px;border-top:1px dashed var(--line2);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}
+  .tasks-head{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--hint);margin-bottom:7px;}
+  .taskcount{color:var(--gold);font-weight:600;margin-left:4px;}
+  .taskrow{display:flex;align-items:center;gap:9px;margin-bottom:6px;}
+  .taskbox{
+    flex:0 0 auto;width:21px;height:21px;border-radius:6px;border:1.5px solid var(--line2);
+    background:#fff;color:#fff;font-size:13px;line-height:1;display:flex;align-items:center;justify-content:center;
+    padding:0;cursor:pointer;transition:background .12s ease,border-color .12s ease;
+  }
+  .taskbox.checked{background:var(--ok);border-color:var(--ok);}
+  .taskinput{
+    flex:1;min-width:0;border:none;border-bottom:1px solid transparent;background:transparent;
+    font-size:14px;color:var(--ink);padding:4px 2px;font-family:inherit;
+  }
+  .taskinput::placeholder{color:var(--hint);}
+  .taskinput:focus{outline:none;border-bottom-color:var(--line2);}
+  .taskinput.done{text-decoration:line-through;color:var(--hint);}
+
+  .times{
+    display:flex;align-items:center;gap:8px;margin-top:11px;flex-wrap:wrap;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  .clock{
+    font-size:14px;font-weight:600;color:var(--ink);background:var(--bg);
+    border:1px solid var(--line);border-radius:7px;padding:5px 9px;white-space:nowrap;
+  }
+  .durwrap{display:flex;align-items:center;gap:6px;}
+  .durwrap label{font-size:12.5px;color:var(--muted);}
+  input.dur{
+    width:62px;font-family:inherit;font-size:14px;font-weight:600;text-align:center;
+    border:1px solid var(--line2);border-radius:7px;padding:5px 4px;background:#fff;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  input.dur:focus{outline:none;border-color:var(--gold);}
+  .durunit{font-size:12.5px;color:var(--muted);}
+
+  .blockactions{display:flex;gap:6px;margin-left:auto;}
+  .iconbtn{
+    border:1px solid var(--line);background:#fff;border-radius:7px;
+    width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+    font-size:15px;color:var(--muted);padding:0;
+  }
+  .movebtns{display:none;gap:4px;}
+
+  /* timer area */
+  .timerbar{
+    margin-top:12px;border-top:1px dashed var(--line2);padding-top:11px;
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  .countdown{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.5px;color:var(--ink);}
+  .countdown.warn{color:var(--danger);}
+  .timerlabel{font-size:12px;color:var(--muted);}
+  .done-badge{
+    font-size:12px;color:var(--ok);font-weight:600;display:flex;align-items:center;gap:5px;
+  }
+
+  .addbar{margin-top:14px;}
+  .empty{text-align:center;color:var(--hint);font-size:14px;padding:30px 0;font-family:-apple-system,sans-serif;}
+
+  .footnote{
+    margin-top:26px;font-size:12.5px;color:var(--hint);text-align:center;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.6;
+  }
+
+  /* modal for adding */
+  .modal-bg{
+    position:fixed;inset:0;background:rgba(35,33,28,.45);display:none;
+    align-items:center;justify-content:center;z-index:100;padding:20px;
+  }
+  .modal-bg.show{display:flex;}
+  .modal{
+    background:var(--surface);border-radius:var(--radius);padding:20px;width:100%;max-width:360px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  .modal h3{margin:0 0 14px;font-size:17px;font-family:inherit;}
+  .modal label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px;}
+  .modal input,.modal select{
+    width:100%;padding:9px 10px;border:1px solid var(--line2);border-radius:8px;font-size:15px;background:#fff;color:var(--ink);font-family:inherit;
+  }
+  .modal input:focus,.modal select:focus{outline:none;border-color:var(--gold);}
+  .modal .mbtns{display:flex;gap:8px;margin-top:18px;}
+  .modal .mbtns button{flex:1;}
+
+  @media (max-width:520px){
+    .grip{display:none;}
+    .movebtns{display:flex;}
+    .name{font-size:17px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="titlebar">
+      <h1>Today's Plan</h1>
+      <span class="date" id="dateLabel"></span>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="toolbar">
+      <button class="primary small" onclick="openAdd()">+ Add project</button>
+      <button class="ghost small" onclick="openReview()">📊 Review</button>
+      <button class="ghost small" onclick="saveAsDefault()">★ Save as default</button>
+      <button class="ghost small" onclick="resetToDefault()">↺ Reset to default</button>
+      <button class="ghost small" onclick="stopTimer()" id="stopBtn" style="display:none;">■ Stop timer</button>
+      <button class="ghost small" onclick="openSync()" id="syncBtn" style="margin-left:auto;">☁︎ Sync…</button>
+    </div>
+  </header>
+
+  <div class="list" id="list"></div>
+
+  <p class="footnote">
+    Drag the handle (or use ↑ ↓ on phone) to reorder. Edit the day's start time up top, type a custom <b>Start</b> on any block (the ↺ clears it back to auto-flow), and set how many minutes each takes.<br>
+    Tap ▶ on a block to start its countdown. You'll be alerted when it's time for the next project.<br>
+    Changes apply to today only and reset to your default tomorrow.
+  </p>
+</div>
+
+<!-- Add modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3>Add a project block</h3>
+    <label>Project name</label>
+    <input id="mName" placeholder="e.g. Dioguardi Jewelers" autocomplete="off">
+    <label>Short note (optional)</label>
+    <input id="mNote" placeholder="e.g. Morning post + check messages" autocomplete="off">
+    <label>Minutes</label>
+    <input id="mDur" type="number" min="5" step="5" value="60" inputmode="numeric">
+    <div class="mbtns">
+      <button class="ghost" onclick="closeAdd()">Cancel</button>
+      <button class="primary" onclick="confirmAdd()">Add</button>
+    </div>
+  </div>
+</div>
+
+<audio id="ding" preload="auto"></audio>
+
+<!-- Sync settings modal -->
+<div class="modal-bg" id="syncBg">
+  <div class="modal" style="max-width:420px;">
+    <h3>☁︎ Sync across devices</h3>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 6px;line-height:1.5;">
+      Paste the web-app link from your Google Sheet setup. Once connected, every change auto-saves to your Sheet, and your phone & computer share the same plan and history.
+    </p>
+    <label>Google Sheet web-app URL</label>
+    <input id="syncUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+    <div id="syncStatus" style="font-size:13px;margin-top:10px;min-height:18px;"></div>
+    <div class="mbtns">
+      <button class="ghost" onclick="closeSync()">Close</button>
+      <button class="ghost" onclick="disconnectSync()" id="disconnectBtn" style="display:none;">Disconnect</button>
+      <button class="primary" onclick="connectSync()">Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- Review modal -->
+<div class="modal-bg" id="reviewBg">
+  <div class="modal" style="max-width:560px;max-height:88vh;overflow:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <h3 style="margin:0;">📊 Time review</h3>
+      <button class="ghost small" onclick="closeReview()">Close</button>
+    </div>
+    <div style="display:flex;gap:6px;margin:12px 0;">
+      <button class="small" id="tabWeek" onclick="setReviewMode('week')">This week</button>
+      <button class="small" id="tabMonth" onclick="setReviewMode('month')">This month</button>
+      <button class="small ghost" onclick="reviewNav(-1)">‹ Prev</button>
+      <button class="small ghost" onclick="reviewNav(1)">Next ›</button>
+    </div>
+    <div id="reviewPeriod" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
+    <div id="reviewTotals"></div>
+    <div id="reviewGrid" style="margin-top:18px;"></div>
+    <p style="font-size:12px;color:var(--hint);margin-top:16px;line-height:1.5;">
+      Totals reflect <b>actual time logged</b> — minutes counted when you run a block's timer to the end or mark it done. Connect Sync to build history across days.
+    </p>
+  </div>
+</div>
+
+<div id="alertBanner" style="display:none;position:fixed;left:0;right:0;top:0;z-index:200;background:var(--danger);color:#fff;padding:16px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:16px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.25);">
+  <span id="alertText"></span>
+  <button onclick="dismissBanner()" style="margin-left:12px;background:#fff;color:var(--danger);border:none;border-radius:7px;padding:6px 12px;font-weight:600;">Got it</button>
+</div>
+
+<script>
+let DAY_START_MIN = 7*60+30; // 7:30 AM default — now editable & stored per day
+const STORE_KEY = 'venturePlannerV1';
+const SYNC_KEY  = 'venturePlannerSyncUrl';
+const LOG_KEY   = 'venturePlannerLogV1'; // local mirror of actual-time log
+let SYNC_URL = '';
+try{ SYNC_URL = localStorage.getItem(SYNC_KEY) || ''; }catch(e){}
+
+// Remote calls to the Google Apps Script doorway. All wrapped so a failure
+// never breaks the app — it just falls back to this device's local copy.
+async function remoteSavePlan(){
+  if(!SYNC_URL) return;
+  try{
+    await fetch(SYNC_URL, {method:'POST', body:JSON.stringify({action:'savePlan', day:todayKey(), start:DAY_START_MIN, plan})});
+  }catch(e){}
+}
+async function remoteLoadPlan(){
+  if(!SYNC_URL) return null;
+  try{
+    const r=await fetch(SYNC_URL+'?action=loadPlan&day='+encodeURIComponent(todayKey()));
+    const d=await r.json();
+    if(d && d.ok && d.found) return d;
+  }catch(e){}
+  return null;
+}
+async function remoteLogTime(project, minutes){
+  // always mirror locally so review works offline / before sync is set up
+  logLocal(todayKey(), project, minutes);
+  if(!SYNC_URL) return;
+  try{
+    await fetch(SYNC_URL, {method:'POST', body:JSON.stringify({action:'logTime', day:todayKey(), project, minutes})});
+  }catch(e){}
+}
+async function remoteLoadLog(){
+  if(SYNC_URL){
+    try{
+      const r=await fetch(SYNC_URL+'?action=loadLog');
+      const d=await r.json();
+      if(d && d.ok && Array.isArray(d.rows)) return d.rows;
+    }catch(e){}
+  }
+  return loadLocalLog();
+}
+function logLocal(date, project, minutes){
+  const rows=loadLocalLog();
+  rows.push({date, project, minutes:Number(minutes)||0});
+  try{ localStorage.setItem(LOG_KEY, JSON.stringify(rows)); }catch(e){}
+}
+function loadLocalLog(){
+  try{ return JSON.parse(localStorage.getItem(LOG_KEY))||[]; }catch(e){ return []; }
+}
+
+// ---- Default daily template (Dioguardi pinned first) ----
+const DEFAULT_PLAN = [
+  {id:'wo',  name:'Workout', note:'Move first — start the day strong', dur:45, accent:'var(--accent-cr)', tasks:[{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false}]},
+  {id:'jw',  name:'Dioguardi Jewelers', note:'Morning social post (do first so it works all day) + check sales/messages', dur:45, accent:'var(--accent-jw)', pinned:true, tasks:[{t:'Make + schedule social post',done:false},{t:'Reply to DMs / messages',done:false},{t:'Check sales & inventory',done:false},{t:'',done:false},{t:'',done:false}]},
+  {id:'ws',  name:'193 West Street',     note:'Development — calls, permits, contractor follow-up', dur:90, accent:'var(--accent-ws)', tasks:[{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false}]},
+  {id:'cr',  name:'Canon Retreat',       note:'Build / operations — next phase', dur:120, accent:'var(--accent-cr)', tasks:[{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false}]},
+  {id:'bk',  name:'The Book',            note:'Writing — phone off', dur:90, accent:'var(--accent-bk)', tasks:[{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false}]},
+  {id:'ai',  name:'Learning AI',         note:'Study + practice', dur:60, accent:'var(--accent-ws)', tasks:[{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false}]},
+  {id:'s2w', name:'School to Wealth',    note:'Learn UGC + build course content', dur:60, accent:'var(--accent-s2w)', tasks:[{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false}]}
+];
+const ACCENTS = ['var(--accent-jw)','var(--accent-cr)','var(--accent-ws)','var(--accent-bk)','var(--accent-s2w)'];
+
+let plan = [];
+let timer = {blockId:null, remaining:0, handle:null};
+
+function todayKey(){ const d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+
+async function load(){
+  // Try the shared cloud copy first so all devices match
+  const remote = await remoteLoadPlan();
+  if(remote){
+    plan = Array.isArray(remote.plan)? remote.plan : JSON.parse(JSON.stringify(DEFAULT_PLAN));
+    if(typeof remote.start==='number') DAY_START_MIN = remote.start;
+    normalizeTasks();
+    save(true); // mirror locally, don't re-push
+    return;
+  }
+  let saved=null;
+  try{ saved=JSON.parse(localStorage.getItem(STORE_KEY)); }catch(e){}
+  if(saved && saved.day===todayKey() && Array.isArray(saved.plan)){
+    plan = saved.plan;
+    if(typeof saved.start==='number') DAY_START_MIN = saved.start;
+  } else {
+    plan = getMyDefault(); // carries your saved task text across days
+    DAY_START_MIN = myDefaultStart();
+    normalizeTasks();
+    clearChecks();         // fresh checkmarks each new day
+  }
+  normalizeTasks();
+  save();
+}
+// Guarantee every block has exactly 5 task lines (keeps text, fills missing)
+function normalizeTasks(){
+  plan.forEach(b=>{
+    if(!Array.isArray(b.tasks)) b.tasks=[];
+    b.tasks=b.tasks.map(x=> typeof x==='string'? {t:x,done:false} : {t:(x&&x.t)||'',done:!!(x&&x.done)});
+    while(b.tasks.length<5) b.tasks.push({t:'',done:false});
+    b.tasks=b.tasks.slice(0,5);
+  });
+}
+function save(skipRemote){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify({day:todayKey(), start:DAY_START_MIN, plan})); }catch(e){}
+  if(!skipRemote) remoteSavePlan(); // auto-save to Sheet on every change
+}
+
+function fmtTime(mins){
+  let h=Math.floor(mins/60)%24, m=mins%60;
+  const ap = h>=12?'PM':'AM';
+  let hh = h%12; if(hh===0) hh=12;
+  return hh+':'+String(m).padStart(2,'0')+' '+ap;
+}
+function fmtDur(mins){
+  const h=Math.floor(mins/60), m=mins%60;
+  if(h&&m) return h+'h '+m+'m';
+  if(h) return h+'h';
+  return m+'m';
+}
+// Parse "9", "9:30", "9:30am", "0930", "14:00" -> minutes since midnight, or null
+function parseTime(str){
+  if(!str) return null;
+  str=String(str).trim().toLowerCase();
+  let ap=null;
+  if(str.includes('am')){ap='am';}
+  if(str.includes('pm')){ap='pm';}
+  str=str.replace(/[ap]m/g,'').replace(/\s+/g,'').trim();
+  let h,m=0;
+  if(str.includes(':')){ const p=str.split(':'); h=parseInt(p[0],10); m=parseInt(p[1],10)||0; }
+  else if(str.length>=3){ h=parseInt(str.slice(0,str.length-2),10); m=parseInt(str.slice(-2),10); }
+  else { h=parseInt(str,10); m=0; }
+  if(isNaN(h)) return null; if(isNaN(m)) m=0;
+  if(ap==='pm'&&h<12) h+=12;
+  if(ap==='am'&&h===12) h=0;
+  if(h>23) h=23; if(m>59) m=59;
+  return h*60+m;
+}
+
+function render(){
+  const list=document.getElementById('list');
+  list.innerHTML='';
+  let cursor=DAY_START_MIN, total=0;
+
+  // Day start editor
+  const head=document.createElement('div');
+  head.style.cssText='display:flex;align-items:center;gap:8px;margin-bottom:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;';
+  head.innerHTML='<span style="font-size:13px;color:var(--muted);">Day starts at</span>'+
+    '<input id="dayStart" value="'+fmtTime(DAY_START_MIN)+'" '+
+    'style="width:96px;text-align:center;font-weight:600;font-size:14px;border:1px solid var(--line2);border-radius:7px;padding:6px 4px;background:#fff;color:var(--ink);font-family:inherit;" '+
+    'onchange="setDayStart(this.value)" onclick="this.select()">';
+  list.appendChild(head);
+
+  if(plan.length===0){
+    list.insertAdjacentHTML('beforeend','<div class="empty">No blocks yet. Tap "Add project" to start your day.</div>');
+  }
+
+  plan.forEach((b,i)=>{
+    // custom start overrides the running cursor (allows gaps/breaks)
+    let start = (typeof b.start==='number') ? b.start : cursor;
+    const end = start + b.dur;
+    cursor = end; total += b.dur;
+
+    const el=document.createElement('div');
+    el.className='block'+(b.pinned?' pinned':'')+(timer.blockId===b.id?' active':'');
+    el.style.setProperty('--accent', b.accent||'var(--gold)');
+    el.dataset.idx=i;
+    el.draggable=true;
+
+    let timerHTML='';
+    if(timer.blockId===b.id){
+      const mm=Math.floor(timer.remaining/60), ss=timer.remaining%60;
+      const warn=timer.remaining<=60?' warn':'';
+      timerHTML='<div class="timerbar">'+
+        '<span class="countdown'+warn+'" id="cd">'+mm+':'+String(ss).padStart(2,'0')+'</span>'+
+        '<span class="timerlabel">until next project</span>'+
+        '<button class="small ghost" style="margin-left:auto" onclick="stopTimer()">Stop</button>'+
+        '</div>';
+    } else if(b.done){
+      timerHTML='<div class="timerbar"><span class="done-badge">✓ Done</span>'+
+        '<button class="small ghost" style="margin-left:auto" onclick="markUndone(\''+b.id+'\')">Undo</button></div>';
+    } else {
+      timerHTML='<div class="timerbar">'+
+        '<button class="small primary" onclick="startTimer(\''+b.id+'\')">▶ Start ('+fmtDur(b.dur)+')</button>'+
+        '<button class="small ghost" onclick="markDone(\''+b.id+'\')">Mark done</button>'+
+        '</div>';
+    }
+
+    el.innerHTML=
+      '<div class="row1">'+
+        '<span class="grip" title="Drag to reorder">⠿</span>'+
+        '<div class="headtext">'+
+          '<div class="name">'+escapeHtml(b.name)+(b.pinned?'<span class="pin">First today</span>':'')+'</div>'+
+          (b.note?'<div class="sub">'+escapeHtml(b.note)+'</div>':'')+
+        '</div>'+
+        '<div class="blockactions">'+
+          '<div class="movebtns">'+
+            '<button class="iconbtn" onclick="move('+i+',-1)" aria-label="Move up">↑</button>'+
+            '<button class="iconbtn" onclick="move('+i+',1)" aria-label="Move down">↓</button>'+
+          '</div>'+
+          '<button class="iconbtn" onclick="removeBlock('+i+')" aria-label="Remove">✕</button>'+
+        '</div>'+
+      '</div>'+
+      '<div class="times">'+
+        '<span class="durwrap"><label>Start</label>'+
+          '<input class="dur" style="width:88px" value="'+fmtTime(start)+'" '+
+          'onchange="setStart('+i+',this.value)" onclick="this.select()" '+
+          'title="Type a start time, e.g. 9:00 AM">'+
+          (typeof b.start==='number'?'<button class="iconbtn" style="width:26px;height:26px;font-size:12px" title="Clear fixed start (auto-flow)" onclick="clearStart('+i+')">↺</button>':'')+
+        '</span>'+
+        '<span style="color:var(--hint)">→ '+fmtTime(end)+'</span>'+
+        '<span class="durwrap"><label>for</label>'+
+          '<input class="dur" type="number" min="5" step="5" value="'+b.dur+'" inputmode="numeric" '+
+          'onchange="setDur('+i+',this.value)" onclick="this.select()"><span class="durunit">min</span></span>'+
+      '</div>'+
+      tasksHTML(b,i)+
+      timerHTML;
+
+    attachDnD(el);
+    list.appendChild(el);
+  });
+
+  // summary
+  const sum=document.getElementById('summary');
+  const endTime=DAY_START_MIN+total;
+  sum.innerHTML=
+    '<span class="chip">Planned: <b>'+fmtDur(total)+'</b></span>'+
+    '<span class="chip">Start <b>'+fmtTime(DAY_START_MIN)+'</b></span>'+
+    '<span class="chip">Done by <b>'+fmtTime(endTime)+'</b></span>';
+
+  document.getElementById('stopBtn').style.display = timer.blockId? 'inline-block':'none';
+}
+
+function escapeHtml(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+// ---- editing ----
+function setDur(i,val){
+  let v=parseInt(val,10); if(isNaN(v)||v<5) v=5;
+  plan[i].dur=v; save(); render();
+}
+function tasksHTML(b,i){
+  const tasks=b.tasks||[];
+  const doneCount=tasks.filter(t=>t.done && t.t.trim()).length;
+  const totalCount=tasks.filter(t=>t.t.trim()).length;
+  let rows='';
+  tasks.forEach((t,j)=>{
+    rows+='<div class="taskrow">'+
+      '<button class="taskbox'+(t.done?' checked':'')+'" onclick="toggleTask('+i+','+j+')" aria-label="Toggle task">'+(t.done?'✓':'')+'</button>'+
+      '<input class="taskinput'+(t.done?' done':'')+'" value="'+escapeHtml(t.t)+'" placeholder="Task '+(j+1)+'…" '+
+        'onchange="editTask('+i+','+j+',this.value)">'+
+      '</div>';
+  });
+  return '<div class="tasks">'+
+    '<div class="tasks-head">Tasks'+(totalCount?' <span class="taskcount">'+doneCount+'/'+totalCount+'</span>':'')+'</div>'+
+    rows+'</div>';
+}
+function toggleTask(i,j){ const t=plan[i].tasks[j]; if(!t.t.trim()) return; t.done=!t.done; save(); render(); }
+function editTask(i,j,val){ plan[i].tasks[j].t=val; if(!val.trim()) plan[i].tasks[j].done=false; save(); render(); }
+function setDayStart(val){
+  const m=parseTime(val);
+  if(m!==null) DAY_START_MIN=m;
+  save(); render();
+}
+function setStart(i,val){
+  const m=parseTime(val);
+  if(m===null){ render(); return; }
+  plan[i].start=m;       // fixed custom start for this block
+  save(); render();
+}
+function clearStart(i){
+  delete plan[i].start;  // back to auto-flow from previous block
+  save(); render();
+}
+function move(i,dir){
+  const j=i+dir; if(j<0||j>=plan.length) return;
+  [plan[i],plan[j]]=[plan[j],plan[i]];
+  save(); render();
+}
+function removeBlock(i){
+  if(timer.blockId===plan[i].id) stopTimer(true);
+  plan.splice(i,1); save(); render();
+}
+function markDone(id){
+  const b=plan.find(x=>x.id===id);
+  if(!b) return;
+  b.done=true;
+  if(timer.blockId===id) stopTimer(true);
+  if(!b.logged){
+    let actual=b.dur;
+    const resp=prompt('How many minutes did you actually spend on "'+b.name+'"?', b.dur);
+    if(resp!==null){ const v=parseInt(resp,10); if(!isNaN(v)&&v>0) actual=v; }
+    b.logged=true; b.actual=actual;
+    remoteLogTime(b.name, actual);
+  }
+  save(); render();
+}
+function markUndone(id){ const b=plan.find(x=>x.id===id); if(b){b.done=false; save(); render();} }
+
+function resetToDefault(){
+  if(!confirm("Reset today back to your default plan? Your saved task lists stay; today's checkmarks and changes clear.")) return;
+  stopTimer(true);
+  plan=getMyDefault();
+  DAY_START_MIN=myDefaultStart();
+  clearChecks();
+  save(); render();
+}
+
+// ---- personal default (carries task text across days) ----
+const MYDEF_KEY='venturePlannerDefaultV1';
+function saveAsDefault(){
+  // snapshot current plan's structure + task TEXT (not checkmarks) as the recurring default
+  const snap=plan.map(b=>({id:b.id,name:b.name,note:b.note,dur:b.dur,accent:b.accent,pinned:b.pinned,
+    start:(typeof b.start==='number'?b.start:undefined),
+    tasks:(b.tasks||[]).map(t=>({t:t.t,done:false}))}));
+  try{ localStorage.setItem(MYDEF_KEY, JSON.stringify({start:DAY_START_MIN, plan:snap})); }catch(e){}
+  alert('Saved as your daily default. Tomorrow starts from this (task text kept, checkmarks cleared).');
+}
+function getMyDefault(){
+  try{
+    const d=JSON.parse(localStorage.getItem(MYDEF_KEY));
+    if(d && Array.isArray(d.plan) && d.plan.length) return JSON.parse(JSON.stringify(d.plan));
+  }catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_PLAN));
+}
+function myDefaultStart(){
+  try{ const d=JSON.parse(localStorage.getItem(MYDEF_KEY)); if(d&&typeof d.start==='number') return d.start; }catch(e){}
+  return 7*60+30;
+}
+function clearChecks(){
+  plan.forEach(b=>{ b.done=false; b.logged=false; delete b.actual; (b.tasks||[]).forEach(t=>t.done=false); });
+}
+
+// ---- add modal ----
+function openAdd(){ document.getElementById('modalBg').classList.add('show'); document.getElementById('mName').focus(); }
+function closeAdd(){ document.getElementById('modalBg').classList.remove('show'); document.getElementById('mName').value=''; document.getElementById('mNote').value=''; document.getElementById('mDur').value=60; }
+function confirmAdd(){
+  const name=document.getElementById('mName').value.trim();
+  if(!name){ document.getElementById('mName').focus(); return; }
+  const note=document.getElementById('mNote').value.trim();
+  let dur=parseInt(document.getElementById('mDur').value,10); if(isNaN(dur)||dur<5) dur=30;
+  plan.push({id:'x'+Date.now(), name, note, dur, accent:ACCENTS[plan.length%ACCENTS.length], tasks:[{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false},{t:'',done:false}]});
+  save(); render(); closeAdd();
+}
+
+// ---- timer ----
+function startTimer(id){
+  stopTimer(true);
+  ensureNotifyPermission();
+  const b=plan.find(x=>x.id===id); if(!b) return;
+  timer.blockId=id; timer.remaining=b.dur*60;
+  timer.handle=setInterval(tick,1000);
+  render();
+}
+function tick(){
+  timer.remaining--;
+  const cd=document.getElementById('cd');
+  if(timer.remaining<=0){
+    const finished=plan.find(x=>x.id===timer.blockId);
+    const idx=plan.findIndex(x=>x.id===timer.blockId);
+    const next=plan[idx+1];
+    if(finished){
+      finished.done=true;
+      if(!finished.logged){ finished.logged=true; finished.actual=finished.dur; remoteLogTime(finished.name, finished.dur); }
+    }
+    stopTimer(true);
+    alarm();
+    const msg="⏰ Time's up for \""+(finished?finished.name:'this project')+"\"."+
+      (next? "  Next up: "+next.name+" ("+fmtDur(next.dur)+").":"  That's the last block — nice work.");
+    showBanner(msg);
+    notify((finished?finished.name:'Project')+" — time's up", next? "Next up: "+next.name+" ("+fmtDur(next.dur)+")":"Last block done — nice work.");
+    save(); render();
+    return;
+  }
+  if(cd){
+    const mm=Math.floor(timer.remaining/60), ss=timer.remaining%60;
+    cd.textContent=mm+':'+String(ss).padStart(2,'0');
+    if(timer.remaining<=60) cd.classList.add('warn');
+  }
+}
+function stopTimer(silent){
+  if(timer.handle) clearInterval(timer.handle);
+  timer.handle=null; timer.blockId=null; timer.remaining=0;
+  if(!silent) render();
+}
+function alarm(){
+  try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    if(ctx.state==='suspended') ctx.resume();
+    // 6 alternating beeps — a clear, urgent chime pattern
+    const pattern=[0,0.3,0.6,0.9,1.2,1.5];
+    pattern.forEach((t,k)=>{
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.type='sine'; o.frequency.value = (k%2===0)?988:784;
+      o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.001,ctx.currentTime+t);
+      g.gain.exponentialRampToValueAtTime(0.45,ctx.currentTime+t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+t+0.26);
+      o.start(ctx.currentTime+t); o.stop(ctx.currentTime+t+0.28);
+    });
+  }catch(e){}
+  if(navigator.vibrate) navigator.vibrate([300,120,300,120,300,120,400]);
+}
+
+function showBanner(text){
+  const b=document.getElementById('alertBanner');
+  document.getElementById('alertText').textContent=text;
+  b.style.display='block';
+  // gentle flash
+  let n=0; const id=setInterval(()=>{ b.style.opacity=(n%2?'.55':'1'); if(++n>5){clearInterval(id); b.style.opacity='1';} },300);
+}
+function dismissBanner(){ document.getElementById('alertBanner').style.display='none'; }
+
+function notify(title, body){
+  if(!('Notification' in window)) return;
+  if(Notification.permission==='granted'){
+    try{ new Notification(title,{body, tag:'planner', renotify:true}); }catch(e){}
+  }
+}
+function ensureNotifyPermission(){
+  if(('Notification' in window) && Notification.permission==='default'){
+    Notification.requestPermission();
+  }
+}
+
+// ---- drag & drop ----
+let dragIdx=null;
+function attachDnD(el){
+  el.addEventListener('dragstart',e=>{ dragIdx=+el.dataset.idx; el.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; });
+  el.addEventListener('dragend',()=>{ el.classList.remove('dragging'); document.querySelectorAll('.block').forEach(b=>b.classList.remove('over')); });
+  el.addEventListener('dragover',e=>{ e.preventDefault(); el.classList.add('over'); });
+  el.addEventListener('dragleave',()=>el.classList.remove('over'));
+  el.addEventListener('drop',e=>{
+    e.preventDefault();
+    const to=+el.dataset.idx;
+    if(dragIdx===null||dragIdx===to) return;
+    const moved=plan.splice(dragIdx,1)[0];
+    plan.splice(to,0,moved);
+    dragIdx=null; save(); render();
+  });
+}
+
+/* ---------- Sync settings ---------- */
+function openSync(){
+  document.getElementById('syncUrl').value=SYNC_URL;
+  document.getElementById('disconnectBtn').style.display = SYNC_URL? 'inline-block':'none';
+  setSyncStatus(SYNC_URL? '✓ Connected to your Google Sheet':'Not connected — entries stay on this device only.', SYNC_URL?'var(--ok)':'var(--muted)');
+  document.getElementById('syncBg').classList.add('show');
+}
+function closeSync(){ document.getElementById('syncBg').classList.remove('show'); }
+function setSyncStatus(msg,color){ const s=document.getElementById('syncStatus'); s.textContent=msg; s.style.color=color||'var(--muted)'; }
+async function connectSync(){
+  const url=document.getElementById('syncUrl').value.trim();
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)){
+    setSyncStatus('That doesn\'t look like a web-app URL. It should end in /exec', 'var(--danger)'); return;
+  }
+  setSyncStatus('Testing connection…','var(--muted)');
+  SYNC_URL=url;
+  try{
+    // Read directly — a healthy script returns {ok:true,...} whether or not data exists yet
+    const r=await fetch(url+'?action=loadPlan&day='+encodeURIComponent(todayKey()));
+    const d=await r.json();
+    if(d && d.ok){
+      try{ localStorage.setItem(SYNC_KEY, url); }catch(e){}
+      await remoteSavePlan(); // push today's plan up
+      setSyncStatus('✓ Connected! Auto-saving to your Sheet.','var(--ok)');
+      document.getElementById('disconnectBtn').style.display='inline-block';
+      document.getElementById('syncBtn').textContent='☁︎ Synced';
+    } else {
+      setSyncStatus('Connected, but the script gave an unexpected reply. Re-deploy and try again.','var(--danger)');
+    }
+  }catch(e){
+    setSyncStatus('Connection failed. Check the URL and that the web app is deployed to "Anyone".','var(--danger)');
+  }
+}
+function disconnectSync(){
+  SYNC_URL='';
+  try{ localStorage.removeItem(SYNC_KEY); }catch(e){}
+  document.getElementById('syncBtn').textContent='☁︎ Sync…';
+  setSyncStatus('Disconnected. This device now stores entries locally.','var(--muted)');
+  document.getElementById('disconnectBtn').style.display='none';
+}
+
+/* ---------- Review: calendar grid + weekly/monthly tables ---------- */
+let reviewMode='week';
+let reviewOffset=0; // 0 = current week/month, -1 = previous, etc.
+let logCache=null;
+
+async function openReview(){
+  document.getElementById('reviewBg').classList.add('show');
+  reviewMode='week'; reviewOffset=0;
+  logCache=await remoteLoadLog();
+  renderReview();
+}
+function closeReview(){ document.getElementById('reviewBg').classList.remove('show'); }
+function setReviewMode(m){ reviewMode=m; reviewOffset=0; renderReview(); }
+function reviewNav(d){ reviewOffset+=d; if(reviewOffset>0) reviewOffset=0; renderReview(); }
+
+function parseDateKey(s){ const p=String(s).split('-'); return new Date(+p[0], +p[1]-1, +p[2]); }
+function ymd(d){ return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+function startOfWeek(d){ const x=new Date(d); const day=x.getDay(); x.setDate(x.getDate()-day); x.setHours(0,0,0,0); return x; } // Sunday start
+
+function renderReview(){
+  document.getElementById('tabWeek').className='small'+(reviewMode==='week'?' primary':' ghost');
+  document.getElementById('tabMonth').className='small'+(reviewMode==='month'?' primary':' ghost');
+  const rows=logCache||[];
+  const now=new Date();
+  let from,to,label;
+
+  if(reviewMode==='week'){
+    const sow=startOfWeek(now); sow.setDate(sow.getDate()+reviewOffset*7);
+    from=new Date(sow); to=new Date(sow); to.setDate(to.getDate()+6);
+    label=from.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' – '+to.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  } else {
+    const m=new Date(now.getFullYear(), now.getMonth()+reviewOffset, 1);
+    from=new Date(m); to=new Date(m.getFullYear(), m.getMonth()+1, 0);
+    label=from.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  }
+  from.setHours(0,0,0,0); to.setHours(23,59,59,999);
+  document.getElementById('reviewPeriod').textContent=(reviewMode==='week'?'Week of ':'')+label;
+
+  // aggregate by project
+  const totals={}; let grand=0; const perDay={};
+  rows.forEach(r=>{
+    const d=parseDateKey(r.date);
+    if(d>=from && d<=to){
+      totals[r.project]=(totals[r.project]||0)+r.minutes; grand+=r.minutes;
+      const k=ymd(d); perDay[k]=(perDay[k]||0)+r.minutes;
+    }
+  });
+
+  // totals table
+  const tt=document.getElementById('reviewTotals');
+  const names=Object.keys(totals).sort((a,b)=>totals[b]-totals[a]);
+  if(names.length===0){
+    tt.innerHTML='<div style="color:var(--hint);font-size:14px;padding:14px 0;">No time logged in this period yet. Run a block\'s timer or mark it done to log actual time.</div>';
+  } else {
+    let html='<table style="width:100%;border-collapse:collapse;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;font-size:14px;">';
+    html+='<tr style="text-align:left;color:var(--muted);font-size:12px;"><th style="padding:6px 0;">Project</th><th style="text-align:right;">Time</th><th style="text-align:right;width:40%;">Share</th></tr>';
+    names.forEach(n=>{
+      const mins=totals[n], pct=grand?Math.round(mins/grand*100):0;
+      html+='<tr style="border-top:1px solid var(--line);">'+
+        '<td style="padding:8px 0;">'+escapeHtml(n)+'</td>'+
+        '<td style="text-align:right;font-weight:600;">'+fmtDur(mins)+'</td>'+
+        '<td style="text-align:right;"><div style="display:inline-flex;align-items:center;gap:6px;"><div style="width:'+pct+'%;max-width:120px;height:8px;background:var(--gold);border-radius:4px;"></div><span style="color:var(--muted);font-size:12px;">'+pct+'%</span></div></td>'+
+        '</tr>';
+    });
+    html+='<tr style="border-top:2px solid var(--line2);"><td style="padding:8px 0;font-weight:700;">Total</td><td style="text-align:right;font-weight:700;">'+fmtDur(grand)+'</td><td></td></tr>';
+    html+='</table>';
+    tt.innerHTML=html;
+  }
+
+  // calendar grid (month) or week strip
+  const gridEl=document.getElementById('reviewGrid');
+  if(reviewMode==='month'){
+    gridEl.innerHTML=monthGrid(from, perDay);
+  } else {
+    gridEl.innerHTML=weekStrip(from, perDay);
+  }
+}
+
+function heatColor(mins){
+  if(!mins) return 'var(--bg)';
+  if(mins<60) return '#f1e4c6';
+  if(mins<180) return '#e6c98a';
+  if(mins<300) return '#d4a44f';
+  return '#b8893b';
+}
+function monthGrid(firstOfMonth, perDay){
+  const year=firstOfMonth.getFullYear(), month=firstOfMonth.getMonth();
+  const firstDow=new Date(year,month,1).getDay();
+  const days=new Date(year,month+1,0).getDate();
+  const dow=['S','M','T','W','T','F','S'];
+  let html='<div style="font-size:12px;color:var(--muted);margin-bottom:6px;font-family:-apple-system,sans-serif;">Each square = a day; darker = more hours logged.</div>';
+  html+='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;">';
+  dow.forEach(d=>html+='<div style="text-align:center;font-size:11px;color:var(--hint);">'+d+'</div>');
+  for(let i=0;i<firstDow;i++) html+='<div></div>';
+  for(let day=1;day<=days;day++){
+    const k=year+'-'+(month+1)+'-'+day;
+    const mins=perDay[k]||0;
+    const hrs=mins?(Math.round(mins/6)/10):0;
+    html+='<div title="'+fmtDur(mins)+'" style="aspect-ratio:1;background:'+heatColor(mins)+';border:1px solid var(--line);border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;">'+
+      '<span style="color:var(--ink);">'+day+'</span>'+
+      (mins?'<span style="font-size:9px;color:var(--ink);opacity:.7;">'+hrs+'h</span>':'')+
+      '</div>';
+  }
+  html+='</div>';
+  return html;
+}
+function weekStrip(sow, perDay){
+  const dow=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  let html='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;">';
+  for(let i=0;i<7;i++){
+    const d=new Date(sow); d.setDate(d.getDate()+i);
+    const k=ymd(d); const mins=perDay[k]||0;
+    html+='<div style="text-align:center;">'+
+      '<div style="font-size:11px;color:var(--hint);">'+dow[i]+'</div>'+
+      '<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">'+d.getDate()+'</div>'+
+      '<div title="'+fmtDur(mins)+'" style="height:64px;background:'+heatColor(mins)+';border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--ink);">'+(mins?fmtDur(mins):'—')+'</div>'+
+      '</div>';
+  }
+  html+='</div>';
+  return html;
+}
+
+// init
+document.getElementById('dateLabel').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+if(SYNC_URL) document.getElementById('syncBtn').textContent='☁︎ Synced';
+(async()=>{ await load(); render(); })();
+</script>
+</body>
+</html>
